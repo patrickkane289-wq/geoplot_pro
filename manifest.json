@@ -1,0 +1,37 @@
+{
+  "name": "GeoPlot Pro - Survey Coordinate Plotter",
+  "short_name": "GeoPlot Pro",
+  "description": "Professional surveying coordinate plotting application with GPS, measurements, and PDF export",
+  "start_url": "./geoplot_pro.html",
+  "display": "standalone",
+  "background_color": "#2c3e50",
+  "theme_color": "#667eea",
+  "orientation": "portrait",
+  "scope": ".",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect fill='%232c3e50' width='192' height='192'/%3E%3Ctext x='96' y='125' font-size='90' text-anchor='middle' fill='white'%3E📍%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect fill='%232c3e50' width='512' height='512'/%3E%3Ctext x='256' y='340' font-size='240' text-anchor='middle' fill='white'%3E📍%3C/text%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ],
+  "categories": ["navigation", "utilities", "productivity"],
+  "screenshots": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 720'%3E%3Crect fill='%23f5f6fa' width='1280' height='720'/%3E%3Crect fill='%23667eea' x='0' y='0' width='1280' height='80'/%3E%3Ctext x='640' y='55' font-size='40' text-anchor='middle' fill='white'%3EGeoPlot Pro - Survey Coordinate Plotter%3C/text%3E%3Crect fill='%23e0e0e0' x='20' y='100' width='840' height='500' rx='10'/%3E%3Ctext x='440' y='350' font-size='30' text-anchor='middle' fill='%23999'%3EInteractive Map Area%3C/text%3E%3Crect fill='white' x='880' y='100' width='380' height='500' rx='10'/%3E%3Ctext x='1070' y='140' font-size='20' text-anchor='middle' fill='%23333'%3EPoint List%3C/text%3E%3C/svg%3E",
+      "sizes": "1280x720",
+      "type": "image/svg+xml",
+      "form_factor": "wide"
+    }
+  ],
+  "features": [
+    "gps",
+    "offline",
+    "file_system"
+  ]
+}

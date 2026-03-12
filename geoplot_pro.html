@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#2c3e50">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>GeoPlot Pro - Survey Coordinate Plotter</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect fill='%232c3e50' width='100' height='100'/%3E%3Ctext x='50' y='65' font-size='45' text-anchor='middle' fill='white'%3E📍%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f6fa;
+            color: #2c3e50;
+            overflow-x: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+
+        .header h1 {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .header .subtitle {
+            font-size: 0.8rem;
+            opacity: 0.9;
+        }
+
+        .main-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .toolbar {
+            background: white;
+            padding: 10px;
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            border-bottom: 1px solid #e0e0e0;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn.secondary {
+            background: #ecf0f1;
+            color: #2c3e50;
+        }
+
+        .btn.success {
+            background: #27ae60;
+        }
+
+        .btn.danger {
+            background: #e74c3c;
+        }
+
+        .btn.warning {
+            background: #f39c12;
+        }
+
+        .map-container {
+            flex: 1;
+            position: relative;
+            min-height: 300px;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .data-panel {
+            background: white;
+            max-height: 40vh;
+            overflow-y: auto;
+            border-top: 2px solid #667eea;
+        }
+
+        .panel-header {
+            background: #f8f9fa;
+            padding: 12px 15px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .coordinates-list {
+            padding: 10px;
+        }
+
+        .coord-item {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 4px solid #667eea;
+        }
+
+        .coord-info {
+            flex: 1;
+        }
+
+        .coord-name {
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 4px;
+        }
+
+        .coord-values {
+            font-size: 0.85rem;
+            color: #7f8c8d;
+            font-family: 'Courier New', monospace;
+        }
+
+        .coord-actions {
+            display: flex;
+            gap: 5px;
+        }
+
+        .icon-btn {
+            width: 32px;
+            height: 32px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+        }
+
+        .icon-btn.edit {
+            background: #3498db;
+            color: white;
+        }
+
+        .icon-btn.delete {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .stats-bar {
+            background: #2c3e50;
+            color: white;
+            padding: 10px 15px;
+            display: flex;
+            justify-content: space-around;
+            font-size: 0.8rem;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-weight: 700;
+            font-size: 1rem;
+            color: #3498db;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            width: 100%;
+            max-width: 400px;
+            max-height: 90vh;
+            overflow-y: auto;
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 16px 16px 0 0;
+        }
+
+        .modal-header h2 {
+            font-size: 1.2rem;
+            margin-bottom: 5px;
+        }
+
+        .modal-body {
+            padding: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            font-size: 0.9rem;
+            color: #555;
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .input-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .modal-footer {
+            padding: 15px 20px;
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .btn-full {
+            flex: 1;
+            justify-content: center;
+        }
+
+        .install-banner {
+            display: none;
+            background: #27ae60;
+            color: white;
+            padding: 12px 15px;
+            text-align: center;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+
+        .install-banner.active {
+            display: block;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #95a5a6;
+        }
+
+        .empty-state-icon {
+            font-size: 3rem;
+            margin-bottom: 10px;
+        }
+
+        .measurement-result {
+            background: #e8f4f8;
+            border-left: 4px solid #3498db;
+            padding: 10px;
+            margin-top: 10px;
+            border-radius: 0 4px 4px 0;
+            font-family: monospace;
+            font-size: 0.9rem;
+        }
+
+        .gps-status {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #e74c3c;
+            margin-right: 5px;
+        }
+
+        .gps-status.active {
+            background: #27ae60;
+            box-shadow: 0 0 0 3px rgba(39, 174, 96, 0.3);
+        }
+
+        @media (max-width: 480px) {
+            .btn {
+                padding: 8px 12px;
+                font-size: 0.8rem;
+            }
+
+            .header h1 {
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="install-banner" id="installBanner" onclick="installApp()">
+        📲 Tap to install GeoPlot Pro on your phone
+    </div>
+
+    <header class="header">
+        <h1>📍 GeoPlot Pro</h1>
+        <div class="subtitle">Professional Survey Coordinate Plotter</div>
+    </header>
+
+    <div class="main-container">
+        <div class="toolbar">
+            <button class="btn" onclick="openModal('addModal')">
+                <span>➕</span> Add Point
+            </button>
+            <button class="btn secondary" onclick="getGPSLocation()">
+                <span id="gpsStatus" class="gps-status"></span> GPS
+            </button>
+            <button class="btn secondary" onclick="calculateMeasurements()">
+                <span>📏</span> Measure
+            </button>
+            <button class="btn success" onclick="exportProject()">
+                <span>💾</span> Save
+            </button>
+            <button class="btn warning" onclick="loadProject()">
+                <span>📂</span> Load
+            </button>
+            <button class="btn secondary" onclick="generateReport()">
+                <span>📄</span> PDF
+            </button>
+            <button class="btn danger" onclick="clearAll()">
+                <span>🗑️</span> Clear
+            </button>
+        </div>
+
+        <div class="map-container">
+            <div id="map"></div>
+        </div>
+
+        <div class="stats-bar">
+            <div class="stat-item">
+                <div>Points</div>
+                <div class="stat-value" id="pointCount">0</div>
+            </div>
+            <div class="stat-item">
+                <div>Perimeter</div>
+                <div class="stat-value" id="perimeter">0m</div>
+            </div>
+            <div class="stat-item">
+                <div>Area</div>
+                <div class="stat-value" id="area">0m²</div>
+            </div>
+            <div class="stat-item">
+                <div>Last Bearing</div>
+                <div class="stat-value" id="bearing">-</div>
+            </div>
+        </div>
+
+        <div class="data-panel">
+            <div class="panel-header">
+                <span>📋 Coordinate List</span>
+                <span id="coordCount">0 points</span>
+            </div>
+            <div class="coordinates-list" id="coordinatesList">
+                <div class="empty-state">
+                    <div class="empty-state-icon">📍</div>
+                    <div>No coordinates added yet</div>
+                    <div style="font-size: 0.8rem; margin-top: 10px;">Tap "Add Point" or use GPS to start</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Point Modal -->
+    <div class="modal" id="addModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Add Coordinate Point</h2>
+                <div style="font-size: 0.85rem; opacity: 0.9;">Enter point details</div>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Point Name/ID</label>
+                    <input type="text" id="pointName" placeholder="e.g., BM-01, Corner A" maxlength="20">
+                </div>
+                <div class="form-group">
+                    <label>Coordinate System</label>
+                    <select id="coordSystem" onchange="toggleCoords()">
+                        <option value="latlng">Latitude & Longitude (Decimal)</option>
+                        <option value="utm">UTM (Easting & Northing)</option>
+                        <option value="local">Local Coordinates (X, Y)</option>
+                    </select>
+                </div>
+                <div class="form-group" id="latlngGroup">
+                    <label>Latitude & Longitude</label>
+                    <div class="input-row">
+                        <input type="number" id="latitude" placeholder="Lat (e.g., 6.5244)" step="any">
+                        <input type="number" id="longitude" placeholder="Lng (e.g., 3.3792)" step="any">
+                    </div>
+                </div>
+                <div class="form-group" id="utmGroup" style="display: none;">
+                    <label>Easting & Northing (UTM)</label>
+                    <div class="input-row">
+                        <input type="number" id="easting" placeholder="Easting" step="any">
+                        <input type="number" id="northing" placeholder="Northing" step="any">
+                    </div>
+                    <input type="number" id="utmZone" placeholder="UTM Zone (e.g., 31)" style="margin-top: 8px;">
+                </div>
+                <div class="form-group" id="localGroup" style="display: none;">
+                    <label>Local Coordinates</label>
+                    <div class="input-row">
+                        <input type="number" id="localX" placeholder="X (Easting)" step="any">
+                        <input type="number" id="localY" placeholder="Y (Northing)" step="any">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Description (Optional)</label>
+                    <input type="text" id="pointDesc" placeholder="e.g., Building corner, Tree">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn secondary" onclick="closeModal('addModal')">Cancel</button>
+                <button class="btn" onclick="addPoint()">Add Point</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Measurements Modal -->
+    <div class="modal" id="measureModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Measurements</h2>
+                <div style="font-size: 0.85rem; opacity: 0.9;">Distance and bearing calculations</div>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>From Point</label>
+                    <select id="fromPoint"></select>
+                </div>
+                <div class="form-group">
+                    <label>To Point</label>
+                    <select id="toPoint"></select>
+                </div>
+                <button class="btn" onclick="calculateDistance()" style="width: 100%;">Calculate</button>
+                <div id="measureResult"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn secondary" onclick="closeModal('measureModal')">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Load Project Modal -->
+    <div class="modal" id="loadModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Load Project</h2>
+                <div style="font-size: 0.85rem; opacity: 0.9;">Select saved project</div>
+            </div>
+            <div class="modal-body">
+                <div id="savedProjects"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn secondary" onclick="closeModal('loadModal')">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let map;
+        let markers = [];
+        let polyline;
+        let polygon;
+        let points = [];
+        let deferredPrompt;
+
+        // Initialize map
+        function initMap() {
+            map = L.map('map').setView([6.5244, 3.3792], 13);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(map);
+
+            // Add click event to map
+            map.on('click', function(e) {
+                document.getElementById('latitude').value = e.latlng.lat.toFixed(6);
+                document.getElementById('longitude').value = e.latlng.lng.toFixed(6);
+                openModal('addModal');
+            });
+        }
+
+        // Modal functions
+        function openModal(modalId) {
+            document.getElementById(modalId).classList.add('active');
+            if (modalId === 'measureModal') {
+                updatePointSelectors();
+            }
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('active');
+        }
+
+        // Toggle coordinate inputs
+        function toggleCoords() {
+            const system = document.getElementById('coordSystem').value;
+            document.getElementById('latlngGroup').style.display = system === 'latlng' ? 'block' : 'none';
+            document.getElementById('utmGroup').style.display = system === 'utm' ? 'block' : 'none';
+            document.getElementById('localGroup').style.display = system === 'local' ? 'block' : 'none';
+        }
+
+        // Add point
+        function addPoint() {
+            const name = document.getElementById('pointName').value || `Point ${points.length + 1}`;
+            const system = document.getElementById('coordSystem').value;
+            const desc = document.getElementById('pointDesc').value;
+
+            let lat, lng, x, y;
+
+            if (system === 'latlng') {
+                lat = parseFloat(document.getElementById('latitude').value);
+                lng = parseFloat(document.getElementById('longitude').value);
+                if (isNaN(lat) || isNaN(lng)) {
+                    alert('Please enter valid coordinates');
+                    return;
+                }
+            } else if (system === 'utm') {
+                // Simple UTM conversion (simplified - for demo purposes)
+                const easting = parseFloat(document.getElementById('easting').value);
+                const northing = parseFloat(document.getElementById('northing').value);
+                if (isNaN(easting) || isNaN(northing)) {
+                    alert('Please enter valid UTM coordinates');
+                    return;
+                }
+                // Convert to lat/lng (simplified conversion)
+                const result = utmToLatLng(easting, northing, document.getElementById('utmZone').value || 31);
+                lat = result.lat;
+                lng = result.lng;
+            } else {
+                x = parseFloat(document.getElementById('localX').value);
+                y = parseFloat(document.getElementById('localY').value);
+                if (isNaN(x) || isNaN(y)) {
+                    alert('Please enter valid coordinates');
+                    return;
+                }
+                // For local coordinates, use as-is and set a default center
+                lat = y / 111320; // Rough conversion to degrees
+                lng = x / 111320;
+            }
+
+            const point = {
+                id: Date.now(),
+                name: name,
+                lat: lat,
+                lng: lng,
+                x: x || lng,
+                y: y || lat,
+                desc: desc,
+                system: system
+            };
+
+            points.push(point);
+            addMarker(point);
+            updateDisplay();
+            closeModal('addModal');
+            clearForm();
+
+            // Auto-save to localStorage
+            autoSave();
+        }
+
+        // Simplified UTM to Lat/Lng conversion
+        function utmToLatLng(easting, northing, zone) {
+            // This is a simplified conversion for demonstration
+            // In production, use a proper library like proj4js
+            const lat = (northing - 0) / 111320;
+            const lng = (easting - 500000) / (111320 * Math.cos(lat * Math.PI / 180)) + (zone - 31) * 3;
+            return { lat: lat, lng: lng };
+        }
+
+        // Add marker to map
+        function addMarker(point) {
+            const marker = L.marker([point.lat, point.lng])
+                .addTo(map)
+                .bindPopup(`<b>${point.name}</b><br>${point.desc || ''}<br>Lat: ${point.lat.toFixed(6)}<br>Lng: ${point.lng.toFixed(6)}`);
+            markers.push(marker);
+
+            // Draw lines between points
+            updateLines();
+        }
+
+        // Update polylines
+        function updateLines() {
+            if (polyline) {
+                map.removeLayer(polyline);
+            }
+            if (polygon) {
+                map.removeLayer(polygon);
+            }
+
+            if (points.length > 1) {
+                const latlngs = points.map(p => [p.lat, p.lng]);
+                polyline = L.polyline(latlngs, { color: '#667eea', weight: 3 }).addTo(map);
+
+                if (points.length > 2) {
+                    polygon = L.polygon(latlngs, { 
+                        color: '#667eea', 
+                        weight: 2, 
+                        fillColor: '#667eea', 
+                        fillOpacity: 0.2 
+                    }).addTo(map);
+                }
+            }
+        }
+
+        // Update display
+        function updateDisplay() {
+            const list = document.getElementById('coordinatesList');
+            const count = points.length;
+
+            document.getElementById('pointCount').textContent = count;
+            document.getElementById('coordCount').textContent = `${count} point${count !== 1 ? 's' : ''}`;
+
+            if (count === 0) {
+                list.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📍</div>
+                        <div>No coordinates added yet</div>
+                        <div style="font-size: 0.8rem; margin-top: 10px;">Tap "Add Point" or use GPS to start</div>
+                    </div>
+                `;
+            } else {
+                list.innerHTML = points.map((p, index) => `
+                    <div class="coord-item">
+                        <div class="coord-info">
+                            <div class="coord-name">${index + 1}. ${p.name}</div>
+                            <div class="coord-values">
+                                ${p.system === 'latlng' ? `Lat: ${p.lat.toFixed(6)}, Lng: ${p.lng.toFixed(6)}` : 
+                                  p.system === 'utm' ? `E: ${p.x.toFixed(2)}, N: ${p.y.toFixed(2)}` :
+                                  `X: ${p.x.toFixed(2)}, Y: ${p.y.toFixed(2)}`}
+                            </div>
+                            ${p.desc ? `<div style="font-size: 0.75rem; color: #999; margin-top: 2px;">${p.desc}</div>` : ''}
+                        </div>
+                        <div class="coord-actions">
+                            <button class="icon-btn edit" onclick="zoomToPoint(${index})">👁️</button>
+                            <button class="icon-btn delete" onclick="deletePoint(${index})">🗑️</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            calculateStats();
+        }
+
+        // Calculate statistics
+        function calculateStats() {
+            if (points.length < 2) {
+                document.getElementById('perimeter').textContent = '0m';
+                document.getElementById('area').textContent = '0m²';
+                document.getElementById('bearing').textContent = '-';
+                return;
+            }
+
+            let perimeter = 0;
+            for (let i = 0; i < points.length; i++) {
+                const p1 = points[i];
+                const p2 = points[(i + 1) % points.length];
+                perimeter += calculateDistanceBetween(p1, p2);
+            }
+
+            document.getElementById('perimeter').textContent = perimeter.toFixed(1) + 'm';
+
+            // Calculate area using shoelace formula
+            if (points.length > 2) {
+                let area = 0;
+                for (let i = 0; i < points.length; i++) {
+                    const j = (i + 1) % points.length;
+                    area += points[i].lng * points[j].lat;
+                    area -= points[j].lng * points[i].lat;
+                }
+                area = Math.abs(area) * 111320 * 111320 / 2; // Convert to square meters (approximate)
+                document.getElementById('area').textContent = area.toFixed(0) + 'm²';
+            }
+
+            // Calculate last bearing
+            if (points.length > 1) {
+                const last = points[points.length - 1];
+                const prev = points[points.length - 2];
+                const bearing = calculateBearing(prev, last);
+                document.getElementById('bearing').textContent = bearing.toFixed(1) + '°';
+            }
+        }
+
+        // Calculate distance between two points (Haversine formula)
+        function calculateDistanceBetween(p1, p2) {
+            const R = 6371000; // Earth's radius in meters
+            const dLat = (p2.lat - p1.lat) * Math.PI / 180;
+            const dLng = (p2.lng - p1.lng) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                      Math.cos(p1.lat * Math.PI / 180) * Math.cos(p2.lat * Math.PI / 180) *
+                      Math.sin(dLng/2) * Math.sin(dLng/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+
+        // Calculate bearing
+        function calculateBearing(p1, p2) {
+            const dLng = (p2.lng - p1.lng) * Math.PI / 180;
+            const lat1 = p1.lat * Math.PI / 180;
+            const lat2 = p2.lat * Math.PI / 180;
+            const y = Math.sin(dLng) * Math.cos(lat2);
+            const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+            let bearing = Math.atan2(y, x) * 180 / Math.PI;
+            return (bearing + 360) % 360;
+        }
+
+        // Delete point
+        function deletePoint(index) {
+            if (confirm('Delete this point?')) {
+                points.splice(index, 1);
+                map.removeLayer(markers[index]);
+                markers.splice(index, 1);
+                updateLines();
+                updateDisplay();
+                autoSave();
+            }
+        }
+
+        // Zoom to point
+        function zoomToPoint(index) {
+            const p = points[index];
+            map.setView([p.lat, p.lng], 18);
+            markers[index].openPopup();
+        }
+
+        // Clear all
+        function clearAll() {
+            if (points.length === 0) return;
+            if (confirm('Clear all points? This cannot be undone.')) {
+                points = [];
+                markers.forEach(m => map.removeLayer(m));
+                markers = [];
+                if (polyline) map.removeLayer(polyline);
+                if (polygon) map.removeLayer(polygon);
+                updateDisplay();
+                localStorage.removeItem('geoplot_autosave');
+            }
+        }
+
+        // GPS Location
+        function getGPSLocation() {
+            const status = document.getElementById('gpsStatus');
+            status.classList.add('active');
+
+            if (!navigator.geolocation) {
+                alert('GPS not supported on this device');
+                status.classList.remove('active');
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    document.getElementById('latitude').value = position.coords.latitude.toFixed(6);
+                    document.getElementById('longitude').value = position.coords.longitude.toFixed(6);
+                    document.getElementById('coordSystem').value = 'latlng';
+                    toggleCoords();
+                    openModal('addModal');
+                    status.classList.remove('active');
+
+                    // Center map on location
+                    map.setView([position.coords.latitude, position.coords.longitude], 16);
+                },
+                function(error) {
+                    alert('GPS Error: ' + error.message);
+                    status.classList.remove('active');
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+        }
+
+        // Calculate measurements modal
+        function calculateMeasurements() {
+            if (points.length < 2) {
+                alert('Need at least 2 points to measure');
+                return;
+            }
+            openModal('measureModal');
+        }
+
+        // Update point selectors
+        function updatePointSelectors() {
+            const fromSelect = document.getElementById('fromPoint');
+            const toSelect = document.getElementById('toPoint');
+            const options = points.map((p, i) => `<option value="${i}">${p.name}</option>`).join('');
+            fromSelect.innerHTML = options;
+            toSelect.innerHTML = options;
+            if (points.length > 1) {
+                toSelect.selectedIndex = 1;
+            }
+        }
+
+        // Calculate distance between selected points
+        function calculateDistance() {
+            const fromIdx = parseInt(document.getElementById('fromPoint').value);
+            const toIdx = parseInt(document.getElementById('toPoint').value);
+
+            if (fromIdx === toIdx) {
+                alert('Select different points');
+                return;
+            }
+
+            const p1 = points[fromIdx];
+            const p2 = points[toIdx];
+            const distance = calculateDistanceBetween(p1, p2);
+            const bearing = calculateBearing(p1, p2);
+
+            document.getElementById('measureResult').innerHTML = `
+                <div class="measurement-result">
+                    <strong>Distance:</strong> ${distance.toFixed(2)} meters<br>
+                    <strong>Bearing:</strong> ${bearing.toFixed(2)}° (${getBearingDirection(bearing)})<br>
+                    <strong>ΔX (E-W):</strong> ${((p2.lng - p1.lng) * 111320 * Math.cos(p1.lat * Math.PI / 180)).toFixed(2)}m<br>
+                    <strong>ΔY (N-S):</strong> ${((p2.lat - p1.lat) * 111320).toFixed(2)}m
+                </div>
+            `;
+        }
+
+        // Get bearing direction
+        function getBearingDirection(bearing) {
+            const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+            const index = Math.round(bearing / 45) % 8;
+            return directions[index];
+        }
+
+        // Export/Save project
+        function exportProject() {
+            if (points.length === 0) {
+                alert('No points to save');
+                return;
+            }
+
+            const projectName = prompt('Enter project name:', 'Survey_' + new Date().toISOString().slice(0, 10));
+            if (!projectName) return;
+
+            const project = {
+                name: projectName,
+                date: new Date().toISOString(),
+                points: points
+            };
+
+            // Save to localStorage
+            let projects = JSON.parse(localStorage.getItem('geoplot_projects') || '[]');
+            projects.push(project);
+            localStorage.setItem('geoplot_projects', JSON.stringify(projects));
+
+            // Also download as JSON file
+            const dataStr = JSON.stringify(project, null, 2);
+            const dataBlob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(dataBlob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = projectName + '.json';
+            link.click();
+
+            alert('Project saved! File downloaded.');
+        }
+
+        // Auto-save
+        function autoSave() {
+            if (points.length > 0) {
+                localStorage.setItem('geoplot_autosave', JSON.stringify(points));
+            }
+        }
+
+        // Load auto-saved data
+        function loadAutoSave() {
+            const saved = localStorage.getItem('geoplot_autosave');
+            if (saved) {
+                const savedPoints = JSON.parse(saved);
+                if (savedPoints.length > 0 && confirm('Restore previous session?')) {
+                    points = savedPoints;
+                    points.forEach(p => addMarker(p));
+                    updateDisplay();
+                }
+            }
+        }
+
+        // Load project
+        function loadProject() {
+            const projects = JSON.parse(localStorage.getItem('geoplot_projects') || '[]');
+            if (projects.length === 0) {
+                alert('No saved projects found');
+                return;
+            }
+
+            const list = document.getElementById('savedProjects');
+            list.innerHTML = projects.map((p, i) => `
+                <div class="coord-item" style="cursor: pointer;" onclick="loadProjectData(${i})">
+                    <div class="coord-info">
+                        <div class="coord-name">${p.name}</div>
+                        <div class="coord-values">${p.points.length} points • ${new Date(p.date).toLocaleDateString()}</div>
+                    </div>
+                    <button class="icon-btn delete" onclick="event.stopPropagation(); deleteProject(${i})">🗑️</button>
+                </div>
+            `).join('');
+
+            openModal('loadModal');
+        }
+
+        // Load specific project
+        function loadProjectData(index) {
+            const projects = JSON.parse(localStorage.getItem('geoplot_projects') || '[]');
+            const project = projects[index];
+
+            if (confirm(`Load "${project.name}"? This will replace current data.`)) {
+                // Clear current
+                points = [];
+                markers.forEach(m => map.removeLayer(m));
+                markers = [];
+
+                // Load new
+                points = project.points;
+                points.forEach(p => addMarker(p));
+                updateDisplay();
+                closeModal('loadModal');
+            }
+        }
+
+        // Delete project
+        function deleteProject(index) {
+            if (confirm('Delete this saved project?')) {
+                let projects = JSON.parse(localStorage.getItem('geoplot_projects') || '[]');
+                projects.splice(index, 1);
+                localStorage.setItem('geoplot_projects', JSON.stringify(projects));
+                loadProject(); // Refresh list
+            }
+        }
+
+        // Generate PDF report
+        function generateReport() {
+            if (points.length === 0) {
+                alert('No data to export');
+                return;
+            }
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            // Title
+            doc.setFontSize(20);
+            doc.text('Survey Report', 105, 20, { align: 'center' });
+
+            // Date
+            doc.setFontSize(10);
+            doc.text(`Generated: ${new Date().toLocaleString()}`, 105, 30, { align: 'center' });
+
+            // Summary
+            doc.setFontSize(12);
+            doc.text('Summary', 20, 45);
+            doc.setFontSize(10);
+            doc.text(`Total Points: ${points.length}`, 20, 55);
+            doc.text(`Perimeter: ${document.getElementById('perimeter').textContent}`, 20, 62);
+            doc.text(`Area: ${document.getElementById('area').textContent}`, 20, 69);
+
+            // Coordinates table
+            doc.setFontSize(12);
+            doc.text('Coordinates', 20, 85);
+
+            let y = 95;
+            doc.setFontSize(9);
+            doc.text('ID', 20, y);
+            doc.text('Name', 40, y);
+            doc.text('Latitude', 90, y);
+            doc.text('Longitude', 130, y);
+            doc.text('Description', 170, y);
+
+            y += 8;
+            points.forEach((p, i) => {
+                if (y > 270) {
+                    doc.addPage();
+                    y = 20;
+                }
+                doc.text(`${i + 1}`, 20, y);
+                doc.text(p.name.substring(0, 15), 40, y);
+                doc.text(p.lat.toFixed(6), 90, y);
+                doc.text(p.lng.toFixed(6), 130, y);
+                doc.text((p.desc || '-').substring(0, 20), 170, y);
+                y += 7;
+            });
+
+            doc.save('survey_report.pdf');
+        }
+
+        // Clear form
+        function clearForm() {
+            document.getElementById('pointName').value = '';
+            document.getElementById('latitude').value = '';
+            document.getElementById('longitude').value = '';
+            document.getElementById('easting').value = '';
+            document.getElementById('northing').value = '';
+            document.getElementById('localX').value = '';
+            document.getId('localY').value = '';
+            document.getElementById('pointDesc').value = '';
+        }
+
+        // PWA Install
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            document.getElementById('installBanner').classList.add('active');
+        });
+
+        function installApp() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((choiceResult) => {
+                    if (choiceResult.outcome === 'accepted') {
+                        console.log('User accepted install');
+                    }
+                    deferredPrompt = null;
+                    document.getElementById('installBanner').classList.remove('active');
+                });
+            }
+        }
+
+        // Initialize
+        window.onload = function() {
+            initMap();
+            loadAutoSave();
+        };
+
+        // Close modals on outside click
+        window.onclick = function(event) {
+            if (event.target.classList.contains('modal')) {
+                event.target.classList.remove('active');
+            }
+        }
+    </script>
+</body>
+</html>
